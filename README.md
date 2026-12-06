@@ -7,6 +7,12 @@ Un petit réseau d'administration géré comme du code : ACL [Tailscale](https:/
 
 *A homelab as code: default-deny Tailscale ACLs tested in CI, reversible Ansible hardening, Datadog, and a status page. This repository deploys nothing and stores no real secrets.*
 
+## À quoi ça sert
+
+Ce projet décrit comment gérer des machines à la maison **proprement et à distance**, comme du code : qui a le droit d'accéder à quoi, et comment les durcir de la même façon.
+
+Exemple : autoriser l'accès SSH depuis un appareil d'administration (téléphone ou PC) vers les machines Linux, et refuser le reste (web, Bureau à distance). Cette règle est écrite dans la politique Tailscale et testée automatiquement à chaque modification. Ansible applique le même durcissement aux machines Linux déjà prévues dans l'inventaire, en une seule commande. Ce dépôt ne déploie rien tout seul.
+
 Auteur : **Void Lark**.
 
 Les adresses Tailscale, les noms MagicDNS, les clés et les jetons ne sont pas dans git. L'exécution lit des variables d'environnement. En pratique elles sont injectées par [Doppler](https://www.doppler.com/), sans SDK Doppler dans le code : les programmes ne voient que l'environnement.
