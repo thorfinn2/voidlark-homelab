@@ -1,0 +1,32 @@
+---
+- name: Écrire les règles auditd
+  ansible.builtin.template:
+    src: audit.rules.j2
+    dest: "{{ hardening_audit_rules }}"
+    owner: root
+    group: root
+    mode: "0640"
+
+- name: Activer auditd
+  ansible.builtin.systemd:
+    name: auditd
+    enabled: true
+    state: started
+
+- name: Charger les règles sans les rendre immuables
+  ansible.builtin.command:
+    argv:
+      - augenrules
+      - --load
+  register: hardening_audit_load
+  changed_when: hardening_audit_load.rc == 0
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Signaler un échec de chargement des règles
+  ansible.builtin.fail:
+    msg: >-
+      augenrules --load a échoué. Les règles ne sont pas immuables.
+      Le retour arrière peut supprimer le fichier. Si le noyau a été démarré
+      avec audit=0, ajoutez audit=1.
+  when: not ansible_check_mode and (hardening_audit_load.rc | default(1) != 0)

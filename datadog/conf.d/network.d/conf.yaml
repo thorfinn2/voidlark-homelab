@@ -1,0 +1,7 @@
+init_config: {}
+
+instances:
+  - collect_connection_state: true
+    collect_connection_queues: true
+    excluded_interfaces:
+      - lo

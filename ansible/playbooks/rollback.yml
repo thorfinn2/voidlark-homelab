@@ -1,0 +1,16 @@
+---
+# Simulation : scripts/rollback.sh --check
+# Application : scripts/rollback.sh
+- name: Revenir en arrière sur le durcissement Void Lark
+  hosts: linux_harden
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+    LC_ALL: C.UTF-8
+  tasks:
+    - name: Importer le retour arrière du rôle
+      ansible.builtin.import_role:
+        name: hardening
+        tasks_from: rollback.yml

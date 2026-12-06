@@ -1,0 +1,21 @@
+# Agent Datadog du homelab Void Lark.
+# Site US5. Ne pas mettre api_key dans ce fichier.
+# DD_API_KEY et DD_SITE arrivent par l'environnement (drop-in systemd, Doppler).
+# Voir docs/datadog.md.
+
+site: us5.datadoghq.com
+logs_enabled: true
+
+apm_config:
+  enabled: false
+
+process_config:
+  process_collection:
+    enabled: false
+  container_collection:
+    enabled: false
+
+inventories_configuration_enabled: true
+
+logs_config:
+  force_use_http: true

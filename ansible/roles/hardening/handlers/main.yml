@@ -1,0 +1,4 @@
+---
+# Pas de handler. Les rechargements sont explicites pour garder l'ordre :
+# sshd est validé avant l'activation d'ufw.
+[]

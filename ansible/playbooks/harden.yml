@@ -1,0 +1,16 @@
+---
+# Simulation : scripts/harden.sh --check --diff
+# Application : scripts/harden.sh
+# Retour arrière : scripts/rollback.sh et docs/durcissement.md
+- name: Durcir les hôtes Linux du homelab Void Lark
+  hosts: linux_harden
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+    NEEDRESTART_MODE: a
+    NEEDRESTART_SUSPEND: "1"
+    LC_ALL: C.UTF-8
+  roles:
+    - role: hardening

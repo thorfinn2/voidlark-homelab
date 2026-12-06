@@ -1,0 +1,190 @@
+---
+- name: Exiger une confirmation hors simulation
+  ansible.builtin.assert:
+    that:
+      - ansible_check_mode or (hardening_apply | bool)
+    fail_msg: >-
+      Aucune modification. Relancer avec scripts/harden.sh
+      ou -e hardening_apply=true. La simulation est scripts/harden.sh --check.
+
+- name: Réserver le rôle à la famille Debian
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family == "Debian"
+    fail_msg: >-
+      Cet hôte n'est pas de la famille Debian. Le playbook couvre Linux Mint
+      et les dérivés Debian. Le poste Windows est hors périmètre.
+
+- name: Refuser une connexion locale accidentelle
+  ansible.builtin.assert:
+    that:
+      - (ansible_connection | default('ssh')) != 'local' or (hardening_allow_local | bool)
+    fail_msg: Connexion locale refusée. Ciblez les hôtes via SSH sur le tailnet.
+
+- name: Refuser root et les valeurs fictives
+  ansible.builtin.assert:
+    that:
+      - ansible_user is match('^[a-z_][a-z0-9_-]{0,31}$')
+      - ansible_user != 'root'
+      - ansible_user != 'remplacer_utilisateur_unix'
+      - "'example.ts.net' not in (ansible_host | default(''))"
+    fail_msg: >-
+      Compte ou hôte invalide. Renseignez HOMELAB_STATION_HOST,
+      HOMELAB_LAPTOP_HOST et HOMELAB_LAPTOP_USER.
+
+- name: Valider le nom d'interface Tailscale
+  ansible.builtin.assert:
+    that:
+      - hardening_tailscale_iface is match('^[a-z][a-z0-9]{0,14}$')
+    fail_msg: Nom d'interface Tailscale inattendu.
+
+- name: Valider les comptes autorisés par sshd
+  ansible.builtin.assert:
+    that:
+      - item is match('^[a-z_][a-z0-9_-]{0,31}$')
+      - item != 'root'
+    fail_msg: Compte AllowUsers invalide.
+  loop: "{{ hardening_ssh_allow_users }}"
+
+- name: Garder le compte Ansible dans AllowUsers
+  ansible.builtin.assert:
+    that:
+      - hardening_ssh_allow_users | length == 0 or ansible_user in hardening_ssh_allow_users
+    fail_msg: AllowUsers exclut le compte utilisé par Ansible.
+
+- name: Vérifier que tailscale0 existe
+  ansible.builtin.command:
+    argv:
+      - ip
+      - link
+      - show
+      - "{{ hardening_tailscale_iface }}"
+  register: hardening_iface
+  changed_when: false
+  failed_when: hardening_iface.rc is defined and hardening_iface.rc != 0
+
+- name: Résoudre le répertoire personnel sans afficher le gecos
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ ansible_user }}"
+  no_log: true
+
+- name: Mémoriser le home du compte
+  ansible.builtin.set_fact:
+    hardening_home: "{{ getent_passwd[ansible_user][4] }}"
+  no_log: true
+
+- name: Chercher une clé publique
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -E
+      - '^(ssh-(ed25519|rsa)|ecdsa-sha2-|sk-ssh-)'
+      - "{{ hardening_home }}/.ssh/authorized_keys"
+  register: hardening_keys
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Refuser de couper les mots de passe sans clé
+  ansible.builtin.assert:
+    that:
+      - hardening_keys.rc is not defined or hardening_keys.rc == 0
+    fail_msg: >-
+      Aucune clé publique dans authorized_keys. Ajoutez-en une avant
+      d'appliquer, sinon le prochain login SSH échoue.
+  when: not ansible_check_mode or hardening_keys.rc is defined
+
+- name: Lire les unités systemd
+  ansible.builtin.service_facts:
+
+- name: Choisir l'unité SSH
+  ansible.builtin.set_fact:
+    hardening_ssh_unit: "{{ 'ssh' if 'ssh.service' in ansible_facts.services else ('sshd' if 'sshd.service' in ansible_facts.services else '') }}"
+
+- name: Exiger une unité SSH
+  ansible.builtin.assert:
+    that:
+      - hardening_ssh_unit | length > 0
+    fail_msg: Ni ssh.service ni sshd.service n'est installé.
+
+- name: Vérifier l'include des drop-ins sshd
+  ansible.builtin.command:
+    argv:
+      - awk
+      - 'NF && $1 !~ /^#/ { print; exit }'
+      - /etc/ssh/sshd_config
+  register: hardening_sshd_first
+  changed_when: false
+  failed_when: false
+
+- name: L'include sshd_config.d doit être la première directive
+  ansible.builtin.assert:
+    that:
+      - hardening_sshd_first.rc is not defined or hardening_sshd_first.stdout is search('^Include\\s+/etc/ssh/sshd_config\\.d/\\*\\.conf\\s*$')
+    fail_msg: >-
+      sshd_config n'inclut pas sshd_config.d en première directive.
+      Le drop-in serait ignoré ou écrasé. Aucun fichier n'a été modifié
+      si les tâches suivantes n'ont pas encore tourné.
+
+- name: Contrôler la session SSH hors simulation
+  when: not ansible_check_mode and not (hardening_skip_session_check | bool)
+  block:
+    - name: Lire l'adresse Tailscale sans la journaliser
+      ansible.builtin.set_fact:
+        hardening_iface_fact: "{{ hostvars[inventory_hostname]['ansible_' + hardening_tailscale_iface] | default({}) }}"
+      no_log: true
+
+    - name: Mémoriser l'IPv4 Tailscale
+      ansible.builtin.set_fact:
+        hardening_tailscale_ipv4: "{{ hardening_iface_fact.ipv4.address | default('') if (hardening_iface_fact.ipv4 is mapping) else '' }}"
+      no_log: true
+
+    - name: Mémoriser l'IPv6 Tailscale
+      ansible.builtin.set_fact:
+        hardening_tailscale_ipv6: "{{ (hardening_iface_fact.ipv6 | default([{}]))[0].address | default('') }}"
+      no_log: true
+
+    - name: Lister les sessions SSH établies
+      ansible.builtin.command:
+        argv:
+          - ss
+          - -Htn
+          - state
+          - established
+          - sport
+          - "="
+          - ":{{ hardening_ssh_port }}"
+      register: hardening_ssh_sessions
+      changed_when: false
+      no_log: true
+
+    - name: Comparer la session à Tailscale sans journaliser l'adresse
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import os, sys
+            text = os.environ.get("SESSIONS", "")
+            v4 = os.environ.get("TS_V4", "")
+            v6 = os.environ.get("TS_V6", "")
+            ok = bool((v4 and v4 in text) or (v6 and v6 in text))
+            sys.exit(0 if ok else 1)
+      environment:
+        SESSIONS: "{{ hardening_ssh_sessions.stdout | default('') }}"
+        TS_V4: "{{ hardening_tailscale_ipv4 | default('') }}"
+        TS_V6: "{{ hardening_tailscale_ipv6 | default('') }}"
+      changed_when: false
+      failed_when: false
+      no_log: true
+      register: hardening_session_on_tailscale
+
+    - name: Refuser le pare-feu si la session n'arrive pas par Tailscale
+      ansible.builtin.fail:
+        msg: >-
+          Aucune session SSH établie vers l'adresse Tailscale.
+          Connectez-vous via le tailnet avant d'activer ufw, ou passez
+          -e hardening_skip_session_check=true en acceptant le risque
+          de verrouillage.
+      when: hardening_session_on_tailscale.rc != 0

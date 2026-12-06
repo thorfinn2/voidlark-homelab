@@ -1,0 +1,16 @@
+---
+- name: Écrire la période APT
+  ansible.builtin.template:
+    src: 20auto-upgrades.j2
+    dest: "{{ hardening_unattended_auto }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Écrire les origines de sécurité
+  ansible.builtin.template:
+    src: 52unattended.j2
+    dest: "{{ hardening_unattended_local }}"
+    owner: root
+    group: root
+    mode: "0644"

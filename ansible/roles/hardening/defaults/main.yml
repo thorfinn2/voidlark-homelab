@@ -1,0 +1,25 @@
+---
+hardening_apply: false
+hardening_rollback_apply: false
+hardening_allow_local: false
+hardening_skip_session_check: false
+hardening_tailscale_iface: tailscale0
+hardening_ssh_port: 22
+hardening_ssh_dropin: /etc/ssh/sshd_config.d/00-voidlark-hardening.conf
+hardening_fail2ban_jail: /etc/fail2ban/jail.d/voidlark-sshd.local
+hardening_audit_rules: /etc/audit/rules.d/voidlark-homelab.rules
+hardening_unattended_auto: /etc/apt/apt.conf.d/20auto-upgrades
+hardening_unattended_local: /etc/apt/apt.conf.d/52voidlark-unattended-upgrades
+hardening_backup_dir: /var/backups/voidlark-homelab/original
+hardening_ubuntu_codename: noble
+hardening_fail2ban_maxretry: 5
+hardening_fail2ban_findtime: 10m
+hardening_fail2ban_bantime: 1h
+hardening_fail2ban_ignore_cidr: 100.64.0.0/10
+hardening_ssh_allow_users: []
+hardening_packages:
+  - ufw
+  - fail2ban
+  - auditd
+  - unattended-upgrades
+  - rsyslog

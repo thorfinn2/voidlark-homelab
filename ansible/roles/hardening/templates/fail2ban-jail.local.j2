@@ -1,0 +1,14 @@
+# managed-by: voidlark-homelab
+# 100.64.0.0/10 est le préfixe CGNAT de Tailscale, pas une adresse d'hôte.
+# Le tailnet n'est donc pas banni. Un pair déjà authentifié sur le tailnet
+# n'est pas arrêté par fail2ban : la politique Tailscale reste le contrôle.
+
+[sshd]
+enabled = true
+mode = aggressive
+port = {{ hardening_ssh_port }}
+backend = systemd
+maxretry = {{ hardening_fail2ban_maxretry }}
+findtime = {{ hardening_fail2ban_findtime }}
+bantime = {{ hardening_fail2ban_bantime }}
+ignoreip = 127.0.0.1/8 ::1 {{ hardening_fail2ban_ignore_cidr }}

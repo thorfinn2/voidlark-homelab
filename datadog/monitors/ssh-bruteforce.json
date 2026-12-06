@@ -1,0 +1,22 @@
+{
+  "name": "[homelab] Tentatives SSH en force brute",
+  "type": "log alert",
+  "query": "logs(\"service:auth (\\\"Failed password\\\" OR \\\"Invalid user\\\" OR \\\"authentication failure\\\" OR \\\"Failed publickey\\\")\").index(\"*\").rollup(\"count\").last(\"5m\") > 10",
+  "message": "Plus de {{threshold}} échecs d'authentification SSH en 5 minutes sur {{host.name}}.\n\nVérifier fail2ban, les sessions ouvertes et la politique Tailscale (group:admin vers tag:linux et tag:server, compte Unix vl-admin, pas root).\n\nCible de notification à remplacer : @placeholder-homelab",
+  "tags": [
+    "homelab:voidlark",
+    "security:ssh",
+    "env:homelab"
+  ],
+  "priority": 2,
+  "options": {
+    "thresholds": {
+      "critical": 10
+    },
+    "notify_no_data": false,
+    "evaluation_delay": 60,
+    "include_tags": true,
+    "renotify_interval": 60,
+    "require_full_window": true
+  }
+}

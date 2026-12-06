@@ -1,0 +1,63 @@
+---
+- name: Lire le drop-in SSH actuel
+  ansible.builtin.stat:
+    path: "{{ hardening_ssh_dropin }}"
+  register: hardening_ssh_dropin_stat
+
+- name: Conserver le contenu du drop-in avant écriture
+  ansible.builtin.slurp:
+    src: "{{ hardening_ssh_dropin }}"
+  register: hardening_ssh_dropin_before
+  when: hardening_ssh_dropin_stat.stat.exists
+
+- name: Écrire le drop-in SSH
+  ansible.builtin.template:
+    src: sshd-hardening.conf.j2
+    dest: "{{ hardening_ssh_dropin }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Valider sshd puis recharger, ou restaurer
+  when: not ansible_check_mode
+  block:
+    - name: Valider la configuration sshd complète
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/sshd
+          - -t
+      register: hardening_sshd_test
+      changed_when: false
+      failed_when: false
+
+    - name: Restaurer le drop-in précédent si sshd -t échoue
+      ansible.builtin.copy:
+        dest: "{{ hardening_ssh_dropin }}"
+        content: "{{ hardening_ssh_dropin_before.content | b64decode }}"
+        owner: root
+        group: root
+        mode: "0644"
+      when:
+        - hardening_sshd_test.rc != 0
+        - hardening_ssh_dropin_stat.stat.exists
+
+    - name: Retirer un drop-in neuf invalide
+      ansible.builtin.file:
+        path: "{{ hardening_ssh_dropin }}"
+        state: absent
+      when:
+        - hardening_sshd_test.rc != 0
+        - not hardening_ssh_dropin_stat.stat.exists
+
+    - name: Abandonner si sshd -t a échoué
+      ansible.builtin.fail:
+        msg: >-
+          sshd -t a échoué. Le drop-in a été restauré ou retiré,
+          le processus sshd en cours n'a pas été rechargé.
+      when: hardening_sshd_test.rc != 0
+
+    - name: Recharger SSH sans couper la session
+      ansible.builtin.systemd:
+        name: "{{ hardening_ssh_unit }}"
+        state: reloaded
+      when: hardening_sshd_test.rc == 0

@@ -1,0 +1,74 @@
+name: Tailscale ACL (test)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tailscale-acl-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Valider la politique
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      # Aucun secret dans ce job : il tourne aussi sur les pull requests.
+      - name: Valider le HuJSON localement
+        run: python3 scripts/validate_policy.py policy/tailscale/policy.hujson
+
+  remote-test:
+    name: Test distant Tailscale
+    needs: test
+    # Jamais sur pull_request : un workflow modifié dans une branche du dépôt
+    # pourrait lire TS_API_KEY, qui peut réécrire toute la politique du tailnet.
+    # Le test distant part après fusion dans main, ou à la demande depuis main.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    environment: tailnet-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Détecter le secret TS_API_KEY
+        id: key
+        env:
+          TS_API_KEY: ${{ secrets.TS_API_KEY }}
+          TS_TAILNET: ${{ secrets.TS_TAILNET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TS_API_KEY" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::TS_API_KEY absent. Le test distant Tailscale est ignoré. La syntaxe locale a été vérifiée."
+            exit 0
+          fi
+          if [ -z "$TS_TAILNET" ]; then
+            echo "::error::TS_API_KEY est présent mais TS_TAILNET est vide."
+            exit 1
+          fi
+          echo "present=true" >> "$GITHUB_OUTPUT"
+
+      - name: Test ACL
+        if: steps.key.outputs.present == 'true'
+        uses: tailscale/gitops-acl-action@5a4a17f5708e9bf96f4ee915a95e9f83c2eebe1a # v1.5.2
+        with:
+          api-key: ${{ secrets.TS_API_KEY }}
+          tailnet: ${{ secrets.TS_TAILNET }}
+          policy-file: policy/tailscale/policy.hujson
+          action: test

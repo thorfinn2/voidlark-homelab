@@ -1,0 +1,62 @@
+name: Tailscale ACL (apply)
+
+# Déclenchement manuel uniquement, depuis main. Les pull requests ne reçoivent aucun secret.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Saisir apply pour remplacer la politique du tailnet"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tailscale-acl-apply
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    name: Appliquer la politique
+    # Seule la branche main peut appliquer. L'environnement doit être protégé
+    # (relecteur obligatoire) dans les réglages du dépôt, et porter les secrets.
+    if: github.ref == 'refs/heads/main'
+    environment: tailnet-prod
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Vérifier la confirmation
+        if: github.event.inputs.confirm != 'apply'
+        run: |
+          echo "::error::Confirmation refusée. Saisir exactement apply pour remplacer la politique du tailnet."
+          exit 1
+
+      - name: Récupérer le dépôt
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Valider le HuJSON localement
+        run: python3 scripts/validate_policy.py policy/tailscale/policy.hujson
+
+      - name: Détecter les secrets
+        id: key
+        env:
+          TS_API_KEY: ${{ secrets.TS_API_KEY }}
+          TS_TAILNET: ${{ secrets.TS_TAILNET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TS_API_KEY" ] || [ -z "$TS_TAILNET" ]; then
+            echo "::error::TS_API_KEY et TS_TAILNET sont requis pour appliquer. Ils ne sont pas dans git."
+            exit 1
+          fi
+
+      - name: Appliquer l'ACL
+        uses: tailscale/gitops-acl-action@5a4a17f5708e9bf96f4ee915a95e9f83c2eebe1a # v1.5.2
+        with:
+          api-key: ${{ secrets.TS_API_KEY }}
+          tailnet: ${{ secrets.TS_TAILNET }}
+          policy-file: policy/tailscale/policy.hujson
+          action: apply

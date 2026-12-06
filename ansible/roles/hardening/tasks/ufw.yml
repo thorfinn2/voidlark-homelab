@@ -1,0 +1,25 @@
+---
+- name: Refuser le trafic entrant par défaut
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+
+- name: Autoriser le trafic sortant par défaut
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+
+- name: Autoriser le trafic entrant sur tailscale0
+  community.general.ufw:
+    rule: allow
+    direction: in
+    interface: "{{ hardening_tailscale_iface }}"
+    comment: voidlark-homelab-tailscale0
+
+- name: Réduire la verbosité des journaux ufw
+  community.general.ufw:
+    logging: low
+
+- name: Activer ufw
+  community.general.ufw:
+    state: enabled

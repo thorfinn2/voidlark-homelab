@@ -1,0 +1,15 @@
+// managed-by: voidlark-homelab
+// Mises à jour de sécurité uniquement. Pas de redémarrage automatique :
+// la station Linux ne doit pas redémarrer sans personne devant.
+Unattended-Upgrade::Allowed-Origins {
+{% if ansible_distribution == "Linux Mint" %}
+    "Ubuntu:{{ hardening_ubuntu_codename }}-security";
+    "${distro_id}:${distro_codename}-security";
+{% else %}
+    "${distro_id}:${distro_codename}-security";
+{% endif %}
+};
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "false";
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "false";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";

@@ -1,0 +1,136 @@
+// Politique Tailscale du homelab Void Lark.
+//
+// Document complet : l'appliquer REMPLACE toute la politique du tailnet.
+// Aucune adresse 100.64/10, aucun nom MagicDNS réel, aucune clé.
+// Remplacer voidlark@example.com par l'identifiant du tailnet avant usage.
+//
+// Modèle :
+//   group:admin  humain, SSH en mode check (re-authentification 12 h)
+//   tag:admin    poste d'admin dédié (nœud tagué : SSH accept, pas check)
+//   tag:linux    hôtes Linux du lab (compte Unix vl-admin)
+//   tag:server   hôte de services (`nexus` est en inventaire, pas encore durci)
+//
+// Le poste Windows reste authentifié comme l'utilisateur (pas de tag),
+// afin de conserver le mode check. Le taguer tag:admin lui retire
+// l'identité utilisateur.
+//
+// Absent volontairement : funnel, exit node, subnet router, autogroup:internet.
+{
+  "groups": {
+    "group:admin": [
+      "voidlark@example.com",
+    ],
+  },
+
+  "tagOwners": {
+    // Tag le plus privilégié (SSH accept, sans re-authentification) : seul le
+    // propriétaire du tailnet peut l'attribuer. Vérifier ce rôle avant d'appliquer.
+    "tag:admin": ["autogroup:owner"],
+    "tag:server": ["group:admin", "autogroup:admin"],
+    "tag:linux": ["group:admin", "autogroup:admin"],
+  },
+
+  "grants": [
+    {
+      "src": ["group:admin"],
+      "dst": ["tag:linux"],
+      "ip": ["tcp:22", "icmp:*"],
+    },
+    {
+      "src": ["group:admin"],
+      "dst": ["tag:server"],
+      "ip": ["tcp:22", "tcp:443", "icmp:*"],
+    },
+    {
+      // Un nœud tagué ne peut pas utiliser l'action SSH check.
+      // Le réseau reste limité au port 22.
+      "src": ["tag:admin"],
+      "dst": ["tag:linux", "tag:server"],
+      "ip": ["tcp:22"],
+    },
+    {
+      // Appareils personnels du même utilisateur. N'atteint pas les tags.
+      "src": ["group:admin"],
+      "dst": ["autogroup:self"],
+      "ip": ["*"],
+    },
+  ],
+
+  "ssh": [
+    {
+      "action": "check",
+      "src": ["group:admin"],
+      "dst": ["tag:linux", "tag:server"],
+      "users": ["vl-admin"],
+      "checkPeriod": "12h",
+    },
+    {
+      "action": "accept",
+      "src": ["tag:admin"],
+      "dst": ["tag:linux", "tag:server"],
+      "users": ["vl-admin"],
+    },
+  ],
+
+  "tests": [
+    {
+      "src": "group:admin",
+      "proto": "tcp",
+      "accept": ["tag:linux:22", "tag:server:22", "tag:server:443"],
+      "deny": [
+        "tag:linux:443",
+        "tag:linux:80",
+        "tag:linux:3389",
+        "tag:server:80",
+        "tag:server:3389",
+        "tag:admin:22",
+      ],
+    },
+    {
+      "src": "group:admin",
+      "proto": "icmp",
+      "accept": ["tag:linux:0", "tag:server:0"],
+    },
+    {
+      "src": "tag:admin",
+      "proto": "tcp",
+      "accept": ["tag:linux:22", "tag:server:22"],
+      "deny": ["tag:linux:443", "tag:server:443", "tag:admin:22", "tag:linux:3389"],
+    },
+    {
+      "src": "tag:linux",
+      "proto": "tcp",
+      "deny": ["tag:linux:22", "tag:server:22", "tag:server:443", "tag:admin:22"],
+    },
+    {
+      "src": "tag:server",
+      "proto": "tcp",
+      "deny": ["tag:linux:22", "tag:admin:22", "tag:server:22", "tag:linux:443"],
+    },
+  ],
+
+  "sshTests": [
+    {
+      "src": "group:admin",
+      "dst": ["tag:linux", "tag:server"],
+      "check": ["vl-admin"],
+      "deny": ["root"],
+    },
+    {
+      "src": "tag:admin",
+      "dst": ["tag:linux"],
+      "accept": ["vl-admin"],
+      "deny": ["root"],
+    },
+    {
+      "src": "tag:linux",
+      "dst": ["tag:linux", "tag:server", "tag:admin"],
+      "deny": ["root", "vl-admin"],
+    },
+    {
+      "src": "tag:server",
+      "dst": ["tag:linux", "tag:admin"],
+      "deny": ["root", "vl-admin"],
+    },
+  ],
+}

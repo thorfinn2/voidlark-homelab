@@ -1,0 +1,45 @@
+{
+  "name": "voidlark-homelab-status",
+  "description": "Page de statut du homelab Void Lark. Les secrets viennent de l'environnement (Doppler), pas de ce fichier.",
+  "stack": "heroku-24",
+  "formation": {
+    "web": {
+      "quantity": 1,
+      "size": "eco"
+    }
+  },
+  "buildpacks": [
+    {
+      "url": "heroku/python"
+    }
+  ],
+  "env": {
+    "STATUS_TITLE": {
+      "description": "Titre affiché sur la page.",
+      "value": "Homelab Void Lark",
+      "required": false
+    },
+    "HOMELAB_SERVICES": {
+      "description": "JSON des services. Vide = services déclarés et non sondés. Pas d'adresse Tailscale.",
+      "required": false
+    },
+    "HEARTBEAT_TOKEN": {
+      "description": "Jeton Bearer des signaux de vie. Injecté par Doppler.",
+      "required": false
+    },
+    "HEARTBEAT_STALE_SECONDS": {
+      "description": "Âge maximum d'un signal de vie avant l'état périmé.",
+      "value": "900",
+      "required": false
+    },
+    "SENTRY_DSN": {
+      "description": "DSN Sentry. Injecté par Doppler. Vide = aucun envoi.",
+      "required": false
+    },
+    "SENTRY_ENVIRONMENT": {
+      "description": "Environnement transmis à Sentry.",
+      "value": "production",
+      "required": false
+    }
+  }
+}

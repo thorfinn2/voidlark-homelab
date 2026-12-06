@@ -1,0 +1,12 @@
+# Journaux lus en local. Le service auth alimente le moniteur de force brute.
+logs:
+  - type: file
+    path: /var/log/auth.log
+    service: auth
+    source: auth
+    sourcecategory: security
+  - type: file
+    path: /var/log/fail2ban.log
+    service: fail2ban
+    source: fail2ban
+    sourcecategory: security

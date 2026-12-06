@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  author: Void Lark
+  description: Durcissement idempotent Debian et Linux Mint pour le homelab.
+  role_name: hardening
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+    - name: Debian
+      versions:
+        - bookworm
+dependencies: []

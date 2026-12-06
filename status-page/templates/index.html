@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="60">
+  <title>{{ title }}</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      background: #0f1419;
+      color: #e7ecf3;
+      line-height: 1.45;
+    }
+    main { max-width: 52rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+    h1 { font-size: 1.6rem; margin-bottom: 0.25rem; }
+    p, td, th { font-size: 0.98rem; }
+    .muted { color: #9aabbd; }
+    .banner {
+      margin: 1.25rem 0;
+      padding: 0.8rem 1rem;
+      border-radius: 0.6rem;
+      background: #1c2632;
+    }
+    .banner.ok { box-shadow: inset 3px 0 0 #3ddc97; }
+    .banner.down, .banner.error { box-shadow: inset 3px 0 0 #ff6b6b; }
+    .banner.stale { box-shadow: inset 3px 0 0 #f0c674; }
+    .banner.unknown { box-shadow: inset 3px 0 0 #7f93a8; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 0.55rem 0.4rem; border-bottom: 1px solid #243140; vertical-align: top; }
+    th { color: #9aabbd; font-weight: 600; }
+    .state { font-weight: 650; }
+    .state.ok { color: #3ddc97; }
+    .state.down, .state.error { color: #ff6b6b; }
+    .state.stale { color: #f0c674; }
+    .state.unknown { color: #c5d2e0; }
+    footer { margin-top: 2rem; }
+    a { color: #9ecbff; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>{{ title }}</h1>
+    <p class="muted">Portfolio Void Lark. Cette page ne contient pas d'adresse Tailscale. Heroku est hors du tailnet : les hôtes internes se signalent par un signal de vie, ou restent non sondés.</p>
+    {% if error %}
+    <p class="banner error" role="alert">Configuration inutilisable. {{ error }}</p>
+    {% else %}
+    <p class="banner {{ overall.state }}" role="status">État global : {{ overall.label }}. Relevé {{ checked_at }} (UTC).</p>
+    {% endif %}
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Service</th>
+          <th scope="col">État</th>
+          <th scope="col">Détail</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for service in services %}
+        <tr>
+          <th scope="row">{{ service.name }}</th>
+          <td class="state {{ service.state }}">{{ service.label }}</td>
+          <td>{{ service.detail }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="3">Aucun service déclaré.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <footer class="muted">
+      <p><a href="/api/status">JSON</a> · actualisation toutes les 60 secondes.</p>
+    </footer>
+  </main>
+</body>
+</html>

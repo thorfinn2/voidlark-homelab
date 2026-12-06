@@ -1,0 +1,24 @@
+# managed-by: voidlark-homelab
+# Première directive via sshd_config.d : OpenSSH garde la première valeur lue.
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+PermitEmptyPasswords no
+IgnoreRhosts yes
+HostbasedAuthentication no
+PermitUserEnvironment no
+MaxAuthTries 3
+LoginGraceTime 30
+MaxSessions 4
+X11Forwarding no
+AllowAgentForwarding no
+AllowTcpForwarding no
+AllowStreamLocalForwarding no
+DebianBanner no
+ClientAliveInterval 300
+ClientAliveCountMax 2
+{% if hardening_ssh_allow_users | length > 0 %}
+AllowUsers {{ hardening_ssh_allow_users | join(' ') }}
+{% endif %}

@@ -1,0 +1,34 @@
+---
+- name: Créer le répertoire de sauvegarde
+  ansible.builtin.file:
+    path: "{{ hardening_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Vérifier si ufw est déjà installé
+  ansible.builtin.stat:
+    path: /etc/ufw
+  register: hardening_ufw_present
+
+- name: Sauvegarder /etc/ufw une seule fois
+  ansible.builtin.command:
+    argv:
+      - cp
+      - -a
+      - /etc/ufw
+      - "{{ hardening_backup_dir }}/ufw"
+    creates: "{{ hardening_backup_dir }}/ufw"
+  changed_when: true
+  when: hardening_ufw_present.stat.isdir | default(false)
+
+- name: Sauvegarder sshd_config une seule fois
+  ansible.builtin.command:
+    argv:
+      - cp
+      - -a
+      - /etc/ssh/sshd_config
+      - "{{ hardening_backup_dir }}/sshd_config"
+    creates: "{{ hardening_backup_dir }}/sshd_config"
+  changed_when: true

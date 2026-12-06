@@ -1,0 +1,37 @@
+---
+- name: Écrire la jail sshd
+  ansible.builtin.template:
+    src: fail2ban-jail.local.j2
+    dest: "{{ hardening_fail2ban_jail }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Activer fail2ban
+  ansible.builtin.systemd:
+    name: fail2ban
+    enabled: true
+    state: started
+
+- name: Tester la configuration fail2ban
+  ansible.builtin.command:
+    argv:
+      - fail2ban-client
+      - -t
+  register: hardening_fail2ban_test
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Recharger fail2ban si le test passe
+  ansible.builtin.systemd:
+    name: fail2ban
+    state: reloaded
+  when: not ansible_check_mode and (hardening_fail2ban_test.rc | default(1) == 0)
+
+- name: Échouer si fail2ban-client -t a échoué
+  ansible.builtin.fail:
+    msg: >-
+      fail2ban-client -t a échoué. La jail est sur disque mais n'a pas été
+      rechargée. Corrigez-la ou lancez le retour arrière.
+  when: not ansible_check_mode and (hardening_fail2ban_test.rc | default(1) != 0)

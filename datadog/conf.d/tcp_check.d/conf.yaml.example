@@ -1,0 +1,15 @@
+# Exemple. Ne pas activer tant que les variables ne sont pas injectées
+# sur l'hôte (Doppler). %%env_VAR%% est résolu par l'agent, pas par git.
+# Copier vers conf.yaml uniquement à ce moment-là.
+init_config: {}
+
+instances:
+  - name: station
+    host: "%%env_HOMELAB_STATION_HOST%%"
+    port: 22
+    timeout: 2
+  - name: laptop
+    host: "%%env_HOMELAB_LAPTOP_HOST%%"
+    port: 22
+    timeout: 2
+

@@ -1,0 +1,24 @@
+---
+- name: Exécuter le pré-vol
+  ansible.builtin.import_tasks: preflight.yml
+
+- name: Sauvegarder l'état d'origine
+  ansible.builtin.import_tasks: backup.yml
+
+- name: Installer les paquets
+  ansible.builtin.import_tasks: packages.yml
+
+- name: Durcir SSH
+  ansible.builtin.import_tasks: ssh.yml
+
+- name: Configurer fail2ban
+  ansible.builtin.import_tasks: fail2ban.yml
+
+- name: Configurer auditd
+  ansible.builtin.import_tasks: auditd.yml
+
+- name: Configurer unattended-upgrades
+  ansible.builtin.import_tasks: unattended.yml
+
+- name: Configurer ufw
+  ansible.builtin.import_tasks: ufw.yml
